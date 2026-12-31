@@ -24,6 +24,8 @@ jobs:
         run: |
           cc -std=c17 -Wall -Wextra -Werror -Isrc tests/screen_test.c src/screen.c -o "$RUNNER_TEMP/test-screen"
           "$RUNNER_TEMP/test-screen"
+      - name: Test dev and stable release notes
+        run: python3 -B tests/test_changelog.py
       - name: Restore compiler
         id: sdk
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9

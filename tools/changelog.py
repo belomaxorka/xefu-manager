@@ -56,9 +56,24 @@ def area(path):
     return "файлы проекта"
 
 
+def summary(sha):
+    # Не включаем тела сообщений, авторов и имена файлов в текст релиза.
+    # Явная заметка для пользователей имеет приоритет над темой коммита.
+    raw = git("show", "-s", "--format=%s%n%(trailers:key=Release-note,valueonly)", sha)
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    line = lines[-1] if lines else ""
+    if not re.fullmatch(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9 ,.()«»!?:+–—-]{2,219}", line):
+        return None
+    if re.search(r"(?i)\b(token|secret|password|bearer|пароль|токен|api.key)\b"
+                 r"|[a-z0-9]{24}|(?:\d+\.){3}\d+|[a-z0-9-]+\.[a-z]{2,}", line):
+        return None
+    return line
+
+
 def description(sha):
-    # Произвольный текст коммита, имена авторов и пути могут содержать
-    # секреты, упоминания или Markdown. В результат идут только готовые фразы.
+    line = summary(sha)
+    if line:
+        return line
     paths = git("show", "--format=", "--name-only", "--diff-merges=first-parent",
                 "--no-renames", "-z", sha).split("\0")
     areas = sorted({area(p) for p in paths if p})
