@@ -14,18 +14,13 @@
 #include "xsdk/text.h"
 #include "xsdk/thread.h"
 #include "core.h"
+#include "screen.h"
 #include "update.h"
 extern const char *compat_path(void);
 extern int mount_compat(void);
 extern void unmount_compat(void);
 
 #define BG 0xff091822u
-#define FG 0xfff1f5f8u
-#define SUB 0xff95adc0u
-#define OK 0xff58ecbau
-#define GOLD 0xffffce76u
-#define ERR 0xffff9285u
-#define CYAN 0xff74c9ffu
 enum { CHECK=1, SWITCH, SYNC };
 static struct {
     int job,choice,active,done,result;
@@ -124,57 +119,32 @@ static const char *label(const char *s){
     return "Проверка профилей на GitHub";
 }
 static void text(int x,int y,int z,uint32_t color,const char *s){xsdk_text_draw(x,y,z,color,s);}
-static void paint(void){
-    char buf[200];
-    text(70,46,2,OK,"XeFu");
-    text(172,46,2,FG,"Manager");
-    text(890,58,1,SUB,"XBOX ORIGINAL   /   1.0");
-    text(70,101,1,SUB,"HddX  /  Compatibility");
-    text(70,139,1,CYAN,"СЕЙЧАС");
-    text(70,167,2,active<0?GOLD:FG,active<0&&busy==CHECK?"Проверка...":core_name(active));
-    text(687,139,1,CYAN,"ПРОФИЛИ ИГР   /   GITHUB");
-    text(687,167,2,auto_check?OK:SUB,auto_check?"При запуске":"Вручную");
-    text(70,242,1,SUB,"ВЫБОР ЯДРА     [<]   [>]");
-    snprintf(buf,sizeof buf,"%02d / %02d",selection+1,PROFILE_COUNT);
-    text(1070,242,1,SUB,buf);
-    text(70,277,2,OK,"›");
-    text(112,277,2,FG,core_name(selection));
-    if(selection==0){
-        text(112,334,1,SUB,"Штатный выбор ядра. Слот XeFu7 загружает внешние конфиги.");
-    }else if(selection==1){
-        text(112,334,1,SUB,"Возвращает исходные ядра ConsoleMods. Профили на диске сохранятся.");
-    }else if(selection==2){
-        text(112,334,1,SUB,"Config Loader для всех игр. Настройки выбираются по идентификатору игры.");
-    }else{
-        text(112,334,1,SUB,"Выбранное ядро для всех игр. Файлы из Configs не используются.");
-    }
-    text(112,365,1,GOLD,"У некоторых игр сохранения между версиями XeFu несовместимы.");
+static void paint(int w,int h){
+    char status[120],detail[240];
+    const char *hint=selection==0 ? "Автовыбор ядра. Слот XeFu7 читает внешние профили игр." :
+        selection==1?"Штатные ядра ConsoleMods. Профили останутся на диске." :
+        selection==2?"Загрузчик внешних профилей для всех игр первого Xbox." :
+                     "Одно ядро для всех игр. Внешние профили отключены.";
     if(busy){
         int pos,total;char step[90];
         pthread_mutex_lock(&lock);
         pos=shared.pos;total=shared.total;
         snprintf(step,sizeof step,"%s",shared.step);
         pthread_mutex_unlock(&lock);
-        text(70,432,2,CYAN,busy==CHECK?"Проверка установки":busy==SWITCH?"Смена ядра":label(step));
-        if(total>1){snprintf(buf,sizeof buf,"%d / %d",pos,total);text(970,440,1,SUB,buf);}
-        text(70,496,1,GOLD,"Дождись завершения. Не выключай консоль.");
+        snprintf(status,sizeof status,"%s",busy==CHECK?"Сверка файлов XeFu":busy==SWITCH?"Смена ядра":label(step));
+        if(total>1)snprintf(detail,sizeof detail,"%d / %d",pos,total);
+        else snprintf(detail,sizeof detail,"%s",busy==SYNC?"Goatman13 / xefu / Configs":"Проверка контрольных сумм");
     }else if(confirm){
-        text(70,432,2,GOLD,"Применить для всех следующих запусков?");
-        text(70,497,1,FG,"A   Подтвердить      B   Отмена");
+        snprintf(status,sizeof status,"Применить выбранный режим?");
+        snprintf(detail,sizeof detail,"Изменение затронет все игры первого Xbox.");
     }else{
-        text(70,432,2,failed?ERR:OK,failed?"Проверка не завершена":"Готово");
-        text(70,492,1,failed?ERR:FG,message);
-        if(failed && active>=0)text(70,523,1,SUB,"Для GitHub проверь интернет и дату консоли. Повторить проверку можно кнопкой X.");
+        snprintf(status,sizeof status,"%s",failed?"Проверка не завершена":"Готово");
+        snprintf(detail,sizeof detail,"%s",message);
     }
-    if(!busy&&!confirm){
-        if(active>=0){
-            text(70,593,1,OK,"[A]  Применить");
-            text(302,593,1,CYAN,"[X]  Проверить GitHub");
-            text(599,593,1,GOLD,"[Y]  Автопроверка вкл/выкл");
-        }else text(70,593,1,CYAN,"[X]  Проверить установку ещё раз");
-        text(1000,593,1,ERR,"[B]  Выйти");
-    }
-    text(70,643,1,SUB,"GitHub   /   Goatman13  /  xefu  /  Configs");
+    const Screen s={w,h,active<0&&busy==CHECK?"Проверка...":core_name(active),
+       core_name(selection),hint,status,detail,selection,PROFILE_COUNT,
+       busy!=0,failed&&!busy&&!confirm,confirm,auto_check,active>=0};
+    draw_screen(&s,text);
 }
 static bool input(uint32_t pressed){
     if(busy)return true;
@@ -202,6 +172,7 @@ int main(void){
     uint32_t w=0,h=0;
     if(!NT_SUCCESS(xsdk_present_open(XSDK_DISPLAY_720P,2,1,&w,&h)))return 1;
     if(!NT_SUCCESS(xsdk_text_open()))return 1;
+    xsdk_log_write("XeFu Manager 1.1 viewport %ux%u",(unsigned)w,(unsigned)h);
     uint32_t prev=0xffff;int first=1;
     start(CHECK);
     for(;;){
@@ -213,7 +184,7 @@ int main(void){
         uint32_t address;
         if(!NT_SUCCESS(xsdk_present_begin(&address,6000)))break;
         xsdk_gpu_set_target(w,h);
-        if(!first)paint();
+        if(!first)paint((int)w,(int)h);
         first=0;
         xsdk_gpu_resolve(address,w,h,BG);
         xsdk_present_end();

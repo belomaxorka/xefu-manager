@@ -1,0 +1,103 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev curl ca-certificates xz-utils patch git python3 cmake ninja-build zstd libcurl4t64
+      - name: Test title-safe layout
+        run: |
+          cc -std=c17 -Wall -Wextra -Werror -Isrc tests/screen_test.c src/screen.c -o "$RUNNER_TEMP/test-screen"
+          "$RUNNER_TEMP/test-screen"
+      - name: Restore compiler
+        id: sdk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/xsdk-gcc
+            ~/xsdk/build
+          key: xsdk-ubuntu24-${{ runner.arch }}-${{ hashFiles('tools/bootstrap-sdk.sh') }}
+      - name: Prepare PowerPC toolchain and xsdk
+        run: bash tools/bootstrap-sdk.sh
+      - name: Save compiler
+        if: steps.sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/xsdk-gcc
+            ~/xsdk/build
+          key: ${{ steps.sdk.outputs.cache-primary-key }}
+      - name: Build network libraries and test profile updates
+        run: |
+          bash xe-net/build.sh
+          bash tests/updater.sh
+      - name: Compile title and package source-free runtime
+        run: |
+          bash src/build.sh
+          python3 tools/changelog.py > notes.md
+          python3 tools/bundle.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: xefu-manager
+          path: |
+            release/*
+            notes.md
+          if-no-files-found: error
+          retention-days: 10
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: xefu-manager
+      - name: Publish dev or versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum --check SHA256SUMS)
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            newest=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            if [[ "$newest" != "$GITHUB_SHA" ]]; then echo "Newer main commit found, skipping stale build"; exit 0; fi
+            title="XeFu Manager dev · ${GITHUB_SHA:0:8}"
+            if gh api "repos/$GH_REPO/git/ref/tags/dev" --silent 2>/dev/null; then
+              gh api -X PATCH "repos/$GH_REPO/git/refs/tags/dev" -f sha="$GITHUB_SHA" -F force=true --silent
+            else
+              gh api -X POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/dev -f sha="$GITHUB_SHA" --silent
+            fi
+            if gh release view dev >/dev/null 2>&1; then
+              gh release upload dev release/* --clobber
+              gh release edit dev --prerelease --latest=false --title "$title" --notes-file notes.md
+            else
+              gh release create dev release/* --verify-tag --prerelease --latest=false --title "$title" --notes-file notes.md
+            fi
+          else
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "XeFu Manager $GITHUB_REF_NAME" --notes-file notes.md --latest
+          fi

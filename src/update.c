@@ -6,6 +6,7 @@
 #include <mbedtls/sha1.h>
 #ifdef __XSDK__
 #include <xsdk/net.h>
+#include <xsdk/log.h>
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -36,6 +37,7 @@ typedef struct {
     Profile *items;
     int count, changes, kept, recovery;
     CURL *curl;
+    char error[CURL_ERROR_SIZE];
     const char *compat;
     void (*progress)(const char *, int, int);
     char *status;
@@ -151,7 +153,8 @@ static int start_network(Update *u)
         return fail(u, "Network unavailable. Check your connection.");
 #endif
     CURL *c = u->curl = curl_easy_init();
-    if (!c || curl_easy_setopt(c, CURLOPT_CAINFO, "cacert.pem") ||
+    if (!c || curl_easy_setopt(c, CURLOPT_ERRORBUFFER, u->error) ||
+        curl_easy_setopt(c, CURLOPT_CAINFO, "cacert.pem") ||
         curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER, 1L) ||
         curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST, 2L) ||
         curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "https") ||
@@ -173,13 +176,28 @@ static int fetch(Update *u, const char *url, Buffer *b)
     if (curl_easy_setopt(u->curl, CURLOPT_URL, url) ||
         curl_easy_setopt(u->curl, CURLOPT_WRITEDATA, b))
         return fail(u, "Could not prepare HTTPS request.");
-    CURLcode rc = curl_easy_perform(u->curl);
+    CURLcode rc = CURLE_OK;
+    const size_t initial=b->length;
+    for (int attempt=0;attempt<3;attempt++) {
+        u->error[0]=0;
+        b->length=initial;
+        rc=curl_easy_perform(u->curl);
+#ifdef __XSDK__
+        if (rc!=CURLE_OK)
+            xsdk_log_write("GitHub HTTPS attempt %d curl=%d %s %.160s",attempt+1,(int)rc,
+                           curl_easy_strerror(rc),u->error);
+#endif
+        if ((rc!=CURLE_COULDNT_CONNECT && rc!=CURLE_COULDNT_RESOLVE_HOST) || attempt==2) break;
+        sleep(1U<<attempt);
+    }
     long code = 0;
     curl_easy_getinfo(u->curl, CURLINFO_RESPONSE_CODE, &code);
     if (code == 403 || code == 429)
         return fail(u, "GitHub refused the request. Try again later.");
-    if (rc == CURLE_PEER_FAILED_VERIFICATION || rc == CURLE_SSL_CACERT_BADFILE)
-        return fail(u, "TLS check failed. Check date and cacert.pem.");
+    if (rc == CURLE_SSL_CACERT_BADFILE)
+        return fail(u, "Cannot read cacert.pem. Check the app folder.");
+    if (rc == CURLE_PEER_FAILED_VERIFICATION)
+        return fail(u, "TLS certificate error. Check date and time.");
     if (rc != CURLE_OK || code != 200) {
         snprintf(u->status, u->cap, "GitHub request failed (curl %d, HTTP %ld).", (int)rc, code);
         return -1;

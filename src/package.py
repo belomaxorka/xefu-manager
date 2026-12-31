@@ -28,4 +28,8 @@ def database(name):
     body+=png
     return struct.pack('>4sIIIII',magic,v,n+1,k+1,m,f)+entries+struct.pack('>II',len(body),0xffffffff-len(body))+body
 sdk.title_database=database
+# Declare internet socket access for this title at build time. Mbed TLS
+# authenticates GitHub with the bundled CA store, including the host name.
+INTERNET_SOCKET_CAPABILITY = 0x40
+sdk.SYSTEM_HANDLE_GAMEPAD_DISCONNECT |= INTERNET_SOCKET_CAPABILITY
 sys.exit(sdk.main())

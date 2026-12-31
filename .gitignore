@@ -2,6 +2,8 @@
 !/xe-net/build.sh
 /xe-build/
 /xe-dist/
+/notes.md
+/release/
 *.exe
 *.elf
 *.xex
