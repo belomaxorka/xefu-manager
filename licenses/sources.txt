@@ -1,0 +1,23 @@
+Xbox 360 network dependencies
+
+curl-xenon 8.23.0-DEV
+Copyright 1996–2026 Daniel Stenberg and contributors. See curl.txt.
+https://github.com/xenosworks/curl-xenon/tree/a6b70bd06820e1c625f47fe0e592e08c5daaa6b4
+
+mbedtls-xenon 3.6.7
+Copyright The Mbed TLS Contributors. The Apache 2.0 option is used.
+The upstream license text is in mbedtls.txt.
+https://github.com/xenosworks/mbedtls-xenon/tree/591b04adbec4bc5582649601f4407506a610162b
+Build dependency, Mbed TLS framework
+https://github.com/Mbed-TLS/mbedtls-framework/tree/dde0c4a0e448a0552f18817dcea633bb851fd288
+
+Mozilla CA certificates in cacert.pem, distributed in readable PEM form
+by the curl project. See MPL-2.0.txt for the Mozilla Public License 2.0.
+The bundle contains 113 certificates. Its publication date is 2026-12-03.
+https://curl.se/docs/caextract.html
+https://curl.se/ca/cacert-2026-12-03.pem
+SHA-256 e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12
+
+xsdk
+Copyright 2026 Mena. See xsdk.txt for the MIT License.
+https://github.com/xenosworks/xsdk/tree/9e6de98f6b5d737bce0fecd2864edae94bdd2637
