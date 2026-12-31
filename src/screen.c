@@ -65,26 +65,26 @@ void draw_screen(const Screen *v,DrawText fn){
     if(c.w>=label+260*c.body)
         fn(c.x+c.w-label,c.y+(c.h*205/1800-20*c.body)/2,c.body,SUB,s);
 
-    snprintf(s,sizeof s,"Сейчас   %s",v->active);
+    snprintf(s,sizeof s,"Active   %s",v->active);
     row(&c,230,110,0,FG,s);
     pair(&c,350,110,CYAN,"GitHub   /   Configs",v->automatic?OK:SUB,
-         v->automatic?"При запуске":"Вручную");
+         v->automatic?"On startup":"Manual");
     snprintf(counter,sizeof counter,"%02d / %02d",v->index+1,v->count);
-    pair(&c,530,100,SUB,"ВЫБОР ЯДРА   <  >",SUB,counter);
+    pair(&c,530,100,SUB,"SELECT CORE   <  >",SUB,counter);
     row(&c,645,210,1,FG,v->choice);
     paragraph(&c,875,2,SUB,v->hint);
-    row(&c,1080,110,0,GOLD,"Сохранения могут зависеть от ядра");
+    row(&c,1080,110,0,GOLD,"Some saves may not work with a different core.");
     row(&c,1240,110,0,v->failed?ERR:v->confirm?GOLD:v->busy?CYAN:OK,v->status);
     paragraph(&c,1355,2,v->failed?ERR:FG,v->detail);
 
     if(v->busy){
-        row(&c,1650,110,0,GOLD,"Не выключай консоль до завершения");
+        row(&c,1650,110,0,GOLD,"Keep the console on until this finishes.");
     }else if(v->confirm){
-        pair(&c,1650,110,OK,"[A] Подтвердить",ERR,"[B] Отмена");
+        pair(&c,1650,110,OK,"[A] Confirm",ERR,"[B] Cancel");
     }else if(!v->valid){
-        pair(&c,1650,110,CYAN,"[X] Проверить",ERR,"[B] Выход");
+        pair(&c,1650,110,CYAN,"[X] Check again",ERR,"[B] Exit");
     }else{
-        pair(&c,1590,100,OK,"[A] Применить",CYAN,"[X] Обновить профили");
-        pair(&c,1700,100,GOLD,"[Y] Автопроверка",ERR,"[B] Выход");
+        pair(&c,1590,100,OK,"[A] Apply",CYAN,"[X] Update profiles");
+        pair(&c,1700,100,GOLD,"[Y] Toggle auto-check",ERR,"[B] Exit");
     }
 }

@@ -32,8 +32,9 @@ with zipfile.ZipFile(bundle) as z:
     assert [n for n in z.namelist() if n.endswith(('.xex','.bin'))] == ['xe-dist/default.xex']
 (out/'SHA256SUMS').write_text(hashlib.sha256(bundle.read_bytes()).hexdigest()+'  '+bundle.name+'\n')
 with (root/'notes.md').open('a', encoding='utf-8') as f:
-    f.write('\n## Установка\n\nРаспакуйте ZIP и запустите '
-            + chr(96)+'python3 prepare.py /path/to/Hacked_Xefu_Pack.zip'+chr(96)
-            + ' с собственным архивом. Скопируйте готовую папку xe-dist на консоль. '
-              'Уже есть XeFu Manager с этим комплектом? Обновите только default.xex. '
-              'Подробности в README. Ядра эмулятора не распространяются.\n')
+    f.write('\n## Installation\n\n'
+            f'1. Download `{bundle.name}` from **Assets** and extract it.\n'
+            '2. In the extracted folder, run `python3 prepare.py /path/to/Hacked_Xefu_Pack.zip` '
+            'using your own compatible copy of `Hacked_Xefu_Pack.zip`.\n'
+            '3. Copy the contents of `xe-dist` to the XeFu Manager folder on your Xbox 360.\n\n'
+            '**Updating with the same pack and certificates?** Replace only `default.xex`.\n')

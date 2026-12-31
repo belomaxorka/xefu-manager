@@ -15,35 +15,35 @@ static const int modes[][2] = {
 };
 
 static const char *const names[] = {
-    "Авто + Config Loader", "Авто из ZIP", "XeFu7 + Config Loader",
+    "Auto + Config Loader", "Auto from ZIP", "XeFu7 + Config Loader",
     "XeFu 2021c", "XeFu 2021b", "XeFu 2021a", "XeFu 2019", "XeFu 7b",
     "XeFu 7", "XeFu 6", "XeFu 5", "XeFu 3", "XeFu 2", "XeFu 1.1", "XeFu 1"
 };
 static const char *const hints[] = {
-    "Автовыбор ядра. Слот XeFu7 читает внешние профили игр.",
-    "Штатные ядра ConsoleMods. Профили останутся на диске.",
-    "Загрузчик внешних профилей для всех игр первого Xbox.",
-    "Одно ядро для всех игр. Внешние профили отключены."
+    "Selects a core for each game. XeFu7 uses external game profiles.",
+    "Uses the original ConsoleMods cores. Profiles stay on disk.",
+    "Loads external profiles for all original Xbox games.",
+    "Uses one core for all games. External profiles are off."
 };
 
 enum { READY, CONFIRM, BUSY, CHECKING, ERROR, INVALID };
 static const struct { int state; const char *status, *detail; } cases[] = {
-    {READY, "Готово", ""},
-    {READY, "Готово", "Контрольные суммы ядер совпали"},
-    {READY, "Готово", "Обновлено 1024   Своих сохранено 1024   Git abcdef12"},
-    {CONFIRM, "Применить выбранный режим?", "Изменение затронет все игры первого Xbox."},
-    {CHECKING, "Сверка файлов XeFu", "Проверка контрольных сумм"},
-    {BUSY, "Смена ядра", "Проверка контрольных сумм"},
-    {BUSY, "Проверка профилей на GitHub", "Goatman13 / xefu / Configs"},
-    {BUSY, "Чтение списка файлов", "1 / 1024"},
-    {BUSY, "Сверка файлов на диске", "123 / 1024"},
-    {BUSY, "Проверка загрузок", "567 / 1024"},
-    {BUSY, "Сохранение прежних профилей", "987 / 1024"},
-    {BUSY, "Установка проверенных профилей", "1024 / 1024"},
-    {ERROR, "Проверка не завершена", "Check managed.txt and pending.txt in the app folder."},
-    {ERROR, "Проверка не завершена", "Compatibility/Configs is missing or inaccessible."},
-    {ERROR, "Проверка не завершена", "Смена не завершена. Проверь Cores и HddX."},
-    {INVALID, "Проверка не завершена", "Проверь HddX и файлы XeFu. Запись отключена."}
+    {READY, "Ready", ""},
+    {READY, "Ready", "All core checksums match."},
+    {READY, "Ready", "Updated 1024   Custom profiles kept 1024   Git abcdef12"},
+    {CONFIRM, "Apply this mode?", "This change affects all original Xbox games."},
+    {CHECKING, "Checking XeFu files", "Verifying checksums"},
+    {BUSY, "Switching cores", "Verifying checksums"},
+    {BUSY, "Checking profiles on GitHub", "Goatman13 / xefu / Configs"},
+    {BUSY, "Reading the file list", "1 / 1024"},
+    {BUSY, "Checking local files", "123 / 1024"},
+    {BUSY, "Verifying downloads", "567 / 1024"},
+    {BUSY, "Backing up existing profiles", "987 / 1024"},
+    {BUSY, "Installing verified profiles", "1024 / 1024"},
+    {ERROR, "Action failed", "Check managed.txt and pending.txt in the app folder."},
+    {ERROR, "Action failed", "Compatibility/Configs is missing or inaccessible."},
+    {ERROR, "Action failed", "Could not switch cores. Check the Cores folder and HddX."},
+    {INVALID, "Action failed", "Check HddX and the XeFu files. Writing is disabled."}
 };
 
 typedef struct { int x, y, right, bottom; char text[512]; } Field;
@@ -136,31 +136,31 @@ static void check_frame(void)
     expect("XeFu Manager");
     snprintf(tmp, sizeof tmp, "%dx%d", view.width, view.height);
     expect(tmp);
-    snprintf(tmp, sizeof tmp, "Сейчас   %s", view.active);
+    snprintf(tmp, sizeof tmp, "Active   %s", view.active);
     expect(tmp);
     expect("GitHub   /   Configs");
-    expect(view.automatic ? "При запуске" : "Вручную");
-    expect("ВЫБОР ЯДРА   <  >");
+    expect(view.automatic ? "On startup" : "Manual");
+    expect("SELECT CORE   <  >");
     snprintf(tmp, sizeof tmp, "%02d / %02d", view.index + 1, view.count);
     expect(tmp);
     expect(view.choice);
     paragraph(view.hint);
-    expect("Сохранения могут зависеть от ядра");
+    expect("Some saves may not work with a different core.");
     expect(view.status);
     paragraph(view.detail);
     if (view.busy) {
-        expect("Не выключай консоль до завершения");
+        expect("Keep the console on until this finishes.");
     } else if (view.confirm) {
-        expect("[A] Подтвердить");
-        expect("[B] Отмена");
+        expect("[A] Confirm");
+        expect("[B] Cancel");
     } else if (!view.valid) {
-        expect("[X] Проверить");
-        expect("[B] Выход");
+        expect("[X] Check again");
+        expect("[B] Exit");
     } else {
-        expect("[A] Применить");
-        expect("[X] Обновить профили");
-        expect("[Y] Автопроверка");
-        expect("[B] Выход");
+        expect("[A] Apply");
+        expect("[X] Update profiles");
+        expect("[Y] Toggle auto-check");
+        expect("[B] Exit");
     }
     if (next != used) fail("unexpected field", fields[next].text, "");
 }
@@ -175,8 +175,8 @@ int main(void)
         int state = cases[j].state;
         view = (Screen){
             .width = modes[m][0], .height = modes[m][1],
-            .active = state == CHECKING ? "Проверка..." :
-                      state == INVALID ? "Не определено" : names[(i + 2) % COUNT(names)],
+            .active = state == CHECKING ? "Checking..." :
+                      state == INVALID ? "Unknown" : names[(i + 2) % COUNT(names)],
             .choice = names[i], .hint = hints[i < 3 ? i : 3],
             .index = (int)i, .count = COUNT(names),
             .status = cases[j].status, .detail = cases[j].detail,

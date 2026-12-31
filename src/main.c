@@ -47,18 +47,18 @@ static void *task(void *arg){
         progress("Inspecting installation",0,1);
         a=mount_compat()==0 ? core_check(compat_path()) : -1;
         r=a<0?-1:0;
-        snprintf(msg,sizeof msg,"%s",r?"Проверь HddX и файлы XeFu. Запись отключена.":"Контрольные суммы ядер совпали");
+        snprintf(msg,sizeof msg,"%s",r?"Check HddX and the XeFu files. Writing is disabled.":"All core checksums match.");
     }else if(shared.job==SWITCH){
         progress("Applying profile",0,1);
         r=core_set(compat_path(),shared.choice);
         a=core_check(compat_path());
         if(a!=shared.choice)r=-1;
-        snprintf(msg,sizeof msg,"%s",r?"Смена не завершена. Проверь Cores и HddX.":"Ядро выбрано и проверено");
+        snprintf(msg,sizeof msg,"%s",r?"Could not switch cores. Check the Cores folder and HddX.":"Core switched and verified.");
     }else{
         r=update_profiles(compat_path(),progress,msg,sizeof msg);
         int updated,kept;char rev[12]={0};
         if(!r && sscanf(msg,"Updated %d. Custom kept %d. Git %8s",&updated,&kept,rev)==3)
-            snprintf(msg,sizeof msg,"Обновлено %d   Своих сохранено %d   Git %.8s",updated,kept,rev);
+            snprintf(msg,sizeof msg,"Updated %d   Custom profiles kept %d   Git %.8s",updated,kept,rev);
     }
     xsdk_log_write("XeFu Manager job=%d rc=%d mode=%d %s",shared.job,r,a,msg);
     pthread_mutex_lock(&lock);
@@ -81,7 +81,7 @@ static void start(int kind){
     return;
 error:
     failed=true;
-    strcpy(message,"Не удалось создать рабочий поток");
+    strcpy(message,"Could not start the background task.");
 }
 static void tick(void){
     if(!busy)return;
@@ -108,40 +108,40 @@ static void preference(void){
     }else rc=remove(name);
     if(!rc)auto_check=!auto_check;
     failed=rc!=0;
-    strcpy(message,failed?"Не удалось записать настройку":auto_check?"Проверка при запуске включена":"Обновление только по кнопке X");
+    strcpy(message,failed?"Could not save this setting.":auto_check?"Profiles will be checked at startup.":"Press X to update profiles manually.");
 }
 static const char *label(const char *s){
-    if(strstr(s,"Installing"))return "Установка проверенных профилей";
-    if(strstr(s,"Backing"))return "Сохранение прежних профилей";
-    if(strstr(s,"Downloading"))return "Проверка загрузок";
-    if(strstr(s,"local"))return "Сверка файлов на диске";
-    if(strstr(s,"names"))return "Чтение списка файлов";
-    return "Проверка профилей на GitHub";
+    if(strstr(s,"Installing"))return "Installing verified profiles";
+    if(strstr(s,"Backing"))return "Backing up existing profiles";
+    if(strstr(s,"Downloading"))return "Verifying downloads";
+    if(strstr(s,"local"))return "Checking local files";
+    if(strstr(s,"names"))return "Reading the file list";
+    return "Checking profiles on GitHub";
 }
 static void text(int x,int y,int z,uint32_t color,const char *s){xsdk_text_draw(x,y,z,color,s);}
 static void paint(int w,int h){
     char status[120],detail[240];
-    const char *hint=selection==0 ? "Автовыбор ядра. Слот XeFu7 читает внешние профили игр." :
-        selection==1?"Штатные ядра ConsoleMods. Профили останутся на диске." :
-        selection==2?"Загрузчик внешних профилей для всех игр первого Xbox." :
-                     "Одно ядро для всех игр. Внешние профили отключены.";
+    const char *hint=selection==0 ? "Selects a core for each game. XeFu7 uses external game profiles." :
+        selection==1?"Uses the original ConsoleMods cores. Profiles stay on disk." :
+        selection==2?"Loads external profiles for all original Xbox games." :
+                     "Uses one core for all games. External profiles are off.";
     if(busy){
         int pos,total;char step[90];
         pthread_mutex_lock(&lock);
         pos=shared.pos;total=shared.total;
         snprintf(step,sizeof step,"%s",shared.step);
         pthread_mutex_unlock(&lock);
-        snprintf(status,sizeof status,"%s",busy==CHECK?"Сверка файлов XeFu":busy==SWITCH?"Смена ядра":label(step));
+        snprintf(status,sizeof status,"%s",busy==CHECK?"Checking XeFu files":busy==SWITCH?"Switching cores":label(step));
         if(total>1)snprintf(detail,sizeof detail,"%d / %d",pos,total);
-        else snprintf(detail,sizeof detail,"%s",busy==SYNC?"Goatman13 / xefu / Configs":"Проверка контрольных сумм");
+        else snprintf(detail,sizeof detail,"%s",busy==SYNC?"Goatman13 / xefu / Configs":"Verifying checksums");
     }else if(confirm){
-        snprintf(status,sizeof status,"Применить выбранный режим?");
-        snprintf(detail,sizeof detail,"Изменение затронет все игры первого Xbox.");
+        snprintf(status,sizeof status,"Apply this mode?");
+        snprintf(detail,sizeof detail,"This change affects all original Xbox games.");
     }else{
-        snprintf(status,sizeof status,"%s",failed?"Проверка не завершена":"Готово");
+        snprintf(status,sizeof status,"%s",failed?"Action failed":"Ready");
         snprintf(detail,sizeof detail,"%s",message);
     }
-    const Screen s={w,h,active<0&&busy==CHECK?"Проверка...":core_name(active),
+    const Screen s={w,h,active<0&&busy==CHECK?"Checking...":core_name(active),
        core_name(selection),hint,status,detail,selection,PROFILE_COUNT,
        busy!=0,failed&&!busy&&!confirm,confirm,auto_check,active>=0};
     draw_screen(&s,text);
@@ -160,7 +160,7 @@ static bool input(uint32_t pressed){
         selection=(selection+1)%PROFILE_COUNT;
     if(pressed&INPUT_GAMEPAD_A){
         if(selection!=active)confirm=true;
-        else{failed=false;strcpy(message,"Этот режим уже выбран");}
+        else{failed=false;strcpy(message,"This mode is already active.");}
     }else if(pressed&INPUT_GAMEPAD_X)start(SYNC);
     else if(pressed&INPUT_GAMEPAD_Y)preference();
     return true;

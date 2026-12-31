@@ -26,11 +26,11 @@ static unsigned char data[MAXBUF];
 typedef struct { uint8_t id[SLOT_COUNT]; } Layout;
 typedef struct { char magic[4]; Layout before; unsigned char checksum[32]; } Journal;
 static const char *const titles[PROFILE_COUNT]={
-  "Авто + Config Loader","Авто из ZIP","XeFu7 + Config Loader","XeFu 2021c",
+  "Auto + Config Loader","Auto from ZIP","XeFu7 + Config Loader","XeFu 2021c",
   "XeFu 2021b","XeFu 2021a","XeFu 2019","XeFu 7b","XeFu 7",
   "XeFu 6","XeFu 5","XeFu 3","XeFu 2","XeFu 1.1","XeFu 1"
 };
-const char *core_name(int i){return i>=0 && i<PROFILE_COUNT ? titles[i]:"Не определено";}
+const char *core_name(int i){return i>=0 && i<PROFILE_COUNT ? titles[i]:"Unknown";}
 static Layout mode(int i){
     static const int core[PROFILE_COUNT]={-1,-1,12,11,10,9,8,7,6,5,3,2,1,4,0};
     static const int table[]={-1,-1,-1,13,-1,14,15,16,17,18,18,18,15};

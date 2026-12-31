@@ -1,4 +1,4 @@
-"""Печать заметок к сборке HEAD. Для CI нужна полная история main с тегами."""
+"""Generate release notes for HEAD from the full first-parent history and tags."""
 
 import os
 import re
@@ -17,7 +17,7 @@ def git(*args):
 
 
 def previous(history):
-    # И лёгкие, и аннотированные теги. Текущий релиз уже может быть помечен.
+    # Include lightweight and annotated tags. HEAD may already carry the new tag.
     by_commit = {}
     fmt = "%(refname:strip=2)%09%(objectname)%09%(*objectname)"
     for row in git("for-each-ref", "--format=" + fmt, "refs/tags/v*").split("\n"):
@@ -36,35 +36,36 @@ def previous(history):
 
 def area(path):
     if path.startswith(("src/update.", "src/cJSON.")):
-        return "обновление профилей"
+        return "profile updates"
     if path.startswith("src/core."):
-        return "выбор и восстановление ядра XeFu"
+        return "XeFu core selection and recovery"
     if path.startswith("src/drive."):
-        return "доступ к разделу совместимости"
+        return "access to the compatibility partition"
     if path.startswith(("src/main.", "src/screen.")):
-        return "интерфейс приложения"
+        return "user interface"
     if path.startswith("tests/"):
-        return "автономные тесты"
-    if path.startswith((".github/", "tools/changelog.", "src/package.")):
-        return "подготовка релизов"
-    if path.startswith(("xe-net/", "src/build.", "prepare.")):
-        return "сборка приложения"
+        return "offline tests"
+    if path.startswith((".github/", "tools/changelog.", "tools/bundle.", "src/package.")):
+        return "release packaging"
+    if path.startswith(("xe-net/", "src/build.", "prepare.", "tools/bootstrap-sdk.")):
+        return "build scripts"
     if path.startswith("licenses/"):
-        return "сведения о лицензиях"
+        return "license information"
     if path.endswith(".md"):
-        return "документация"
-    return "файлы проекта"
+        return "documentation"
+    return "project files"
 
 
 def summary(sha):
-    # Не включаем тела сообщений, авторов и имена файлов в текст релиза.
-    # Явная заметка для пользователей имеет приоритет над темой коммита.
+    # Prefer an explicit Release-note trailer over the subject. Never publish
+    # message bodies, author names or file paths from Git metadata.
     raw = git("show", "-s", "--format=%s%n%(trailers:key=Release-note,valueonly)", sha)
     lines = [line.strip() for line in raw.splitlines() if line.strip()]
     line = lines[-1] if lines else ""
-    if not re.fullmatch(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9 ,.()«»!?:+–—-]{2,219}", line):
+    # Legacy non-ASCII subjects and unsafe trailers use English component names.
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ,.()!?:+-]{2,219}", line):
         return None
-    if re.search(r"(?i)\b(token|secret|password|bearer|пароль|токен|api.key)\b"
+    if re.search(r"(?i)\b(token|secret|password|bearer|api.key)\b"
                  r"|[a-z0-9]{24}|(?:\d+\.){3}\d+|[a-z0-9-]+\.[a-z]{2,}", line):
         return None
     return line
@@ -77,11 +78,11 @@ def description(sha):
     paths = git("show", "--format=", "--name-only", "--diff-merges=first-parent",
                 "--no-renames", "-z", sha).split("\0")
     areas = sorted({area(p) for p in paths if p})
-    if len(areas) > 1 and "файлы проекта" in areas:
-        areas.remove("файлы проекта")
+    if len(areas) > 1 and "project files" in areas:
+        areas.remove("project files")
     if not areas:
-        return "Служебное изменение"
-    text = areas[0] if len(areas) == 1 else ", ".join(areas[:-1]) + " и " + areas[-1]
+        return "Project maintenance"
+    text = " and ".join(areas) if len(areas) < 3 else ", ".join(areas[:-1]) + ", and " + areas[-1]
     return text[0].upper() + text[1:]
 
 
@@ -90,12 +91,12 @@ def main():
     if not re.fullmatch(r"[a-zA-Z0-9-]{1,39}/[a-zA-Z0-9._-]{1,100}", repo) or repo.split("/")[1] in (".", ".."):
         raise ValueError
     if git("rev-parse", "--is-shallow-repository").strip() != "false":
-        sys.exit("Для журнала изменений нужна полная история Git с тегами (fetch-depth: 0).")
+        sys.exit("Release notes require the full Git history and tags (fetch-depth: 0).")
     history = git("rev-list", "--first-parent", "HEAD").splitlines()
     if not history or not all(re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", h) for h in history):
         raise ValueError
     stop, tag = previous(history)
-    title = f"Изменения после `{tag}`" if tag else "Изменения с начала проекта"
+    title = f"Changes since `{tag}`" if tag else "All changes to date"
     lines = ["## " + title, ""]
     for sha in history[:stop]:
         link = f"https://github.com/{repo}/commit/{sha}"
@@ -107,4 +108,4 @@ if __name__ == "__main__":
     try:
         main()
     except (subprocess.CalledProcessError, OSError, ValueError):
-        sys.exit("Не удалось сформировать журнал. Проверьте историю Git и имя репозитория.")
+        sys.exit("Could not generate release notes. Check the Git history and repository name.")
